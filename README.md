@@ -1,8 +1,12 @@
 # raritan-kxii-modernization
 
-Modern TLS for the Raritan Dominion KX II, a KVM-over-IP switch whose own web server only speaks TLS 1.0.
+Modern TLS and SSH for the Raritan Dominion KX II, a KVM-over-IP switch whose own web server only speaks TLS 1.0 and whose SSH server dates from 2014.
 
-`tlsfront` is a small proxy that runs on the KX II. It accepts TLS 1.3 (or 1.2) on a port you choose and passes requests to the stock web server. It is one static binary, built with current OpenSSL, and it runs from `/tmp`, so a reboot removes it.
+`tlsfront` is a small proxy that runs on the KX II. It accepts TLS 1.3 (or 1.2) on a port you choose and passes requests to the stock web server. It is one static binary, built with current OpenSSL.
+
+`dropbearmulti` is a current [dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html) SSH server with scp, for a root shell beside the stock SSH server.
+
+Both run from `/tmp`, which is RAM, so a reboot removes them. Neither changes the stock firmware.
 
 Tested on a KX2-432 with firmware 2.7.0.5. This is an unofficial project, not affiliated with Raritan or Legrand.
 
@@ -12,6 +16,7 @@ You need zig (see `versions.env` for the version), perl, make and curl. Linux an
 
 ```sh
 ./build.sh           # dist/tlsfront-ppc
+./build-dropbear.sh  # dist/dropbearmulti-ppc
 ```
 
 To test on your own machine:
@@ -23,9 +28,9 @@ python3 test/test_tlsfront.py dist/tlsfront-native
 
 The tests use your machine's LAN address. On a VPN they can stall or fail, so disconnect first.
 
-CI builds the PowerPC binary and runs the same tests on it under QEMU. Each run attaches the binary as an artifact, and pushing a `v*` tag publishes a release.
+CI builds both PowerPC binaries and tests them under QEMU. Each run attaches them as an artifact, and pushing a `v*` tag publishes a release.
 
-## Install
+## Install tlsfront
 
 You need a root shell on the KX II. Its BusyBox has no `wget`, `curl` or `nc`, but its `telnet` client can fetch a file.
 
@@ -50,7 +55,37 @@ Then open `https://KXII_LAN_IP:8443`. The certificate is self-signed and regener
 
 To stop it, `kill` the pid it printed.
 
-## Things to know
+## Run dropbear
+
+Fetch `dist/dropbearmulti-ppc` the same way, then on the KX II:
+
+```sh
+mkdir -m 755 /tmp/dropbear-modern /tmp/dropbear-modern/bin
+mkdir -m 700 /tmp/dropbear-modern/keys
+cd /tmp/dropbear-modern
+telnet YOUR_COMPUTER_IP 9000 | gunzip > bin/dropbearmulti
+chmod 755 bin/dropbearmulti
+ln -s dropbearmulti bin/scp
+ln -s dropbearmulti bin/dropbearkey
+echo 'YOUR_SSH_PUBLIC_KEY' > keys/authorized_keys
+chmod 600 keys/authorized_keys
+bin/dropbearkey -t ed25519 -f ed25519_host_key
+bin/dropbearmulti dropbear -p KXII_LAN_IP:2222 -r $PWD/ed25519_host_key -D $PWD/keys 2> log
+```
+
+Check the fingerprint `dropbearkey` prints when you first connect:
+
+```sh
+ssh -p 2222 root@KXII_LAN_IP
+scp -O -P 2222 file root@KXII_LAN_IP:/tmp/
+```
+
+- **Keys only.** Password login is compiled out, because the stock password file has many root-equivalent accounts.
+- **Start it as `dropbearmulti`.** The stock firmware runs `killall -9 dropbear` when it restarts its own SSH server.
+- **You log in as root.** Files you change outside `/tmp`, `/var` and `/dev` are on flash and survive a reboot.
+- To stop it: `kill $(cat /tmp/dropbear-modern/pid); rm -r /tmp/dropbear-modern`
+
+## Things to know about tlsfront
 
 - **Use the LAN IP as the backend, never 127.0.0.1.** The KX II treats loopback connections as its Local Console Port and serves them a different login page. `tlsfront` refuses to start with a loopback backend.
 - **The KX II sees its own address as the client.** Its logs and any IP-based access rules won't see the real one.
@@ -82,4 +117,4 @@ Each connection gets its own process. An earlier threaded version crashed on the
 
 ## License
 
-MIT. Release binaries include OpenSSL (Apache-2.0) and musl (MIT).
+MIT. Binaries include OpenSSL (Apache-2.0), dropbear (MIT-style, see its LICENSE) and musl (MIT).
