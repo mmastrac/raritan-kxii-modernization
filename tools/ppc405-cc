@@ -1,0 +1,3 @@
+#!/bin/sh
+# musleabi is soft-float: the PPC405 has no FPU
+exec zig cc -target powerpc-linux-musleabi "$@"

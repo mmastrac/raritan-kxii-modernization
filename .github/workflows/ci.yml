@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install zig and qemu
+        run: |
+          . ./versions.env
+          name=zig-x86_64-linux-$ZIG_VERSION
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/$name.tar.xz"
+          echo "$ZIG_SHA256_X86_64_LINUX  zig.tar.xz" | sha256sum -c -
+          tar xJf zig.tar.xz -C "$RUNNER_TEMP" && rm zig.tar.xz
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+          sudo apt-get update -q
+          sudo apt-get install -qy qemu-user-static
+
+      - uses: actions/cache@v6
+        with:
+          path: build/ppc
+          key: ppc-${{ hashFiles('versions.env', 'build.sh', 'tools/ppc405-*') }}
+
+      - name: Build
+        run: ./build.sh ppc
+
+      - name: Check the binary fits the KX II
+        run: |
+          readelf -h dist/tlsfront-ppc | tee elf.txt
+          grep -q 'ELF32' elf.txt
+          grep -q 'big endian' elf.txt
+          grep -q 'PowerPC$' elf.txt
+          if readelf -l dist/tlsfront-ppc | grep -q INTERP; then echo "not static"; exit 1; fi
+
+      - name: Test under emulation
+        run: python3 test/test_tlsfront.py qemu-ppc-static dist/tlsfront-ppc
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tlsfront-ppc
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tlsfront-ppc
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
