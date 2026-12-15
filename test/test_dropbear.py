@@ -62,7 +62,7 @@ def main():
             port = s.getsockname()[1]
         with open(WORK + "/known_hosts", "w") as f:
             f.write(f"[127.0.0.1]:{port} {pub}\n")
-        server = subprocess.Popen([*CMD, "dropbear", "-F", "-E", "-p", f"127.0.0.1:{port}", "-r", WORK + "/host",
+        server = subprocess.Popen([*CMD, "dropbear", "-F", "-p", f"127.0.0.1:{port}", "-r", WORK + "/host",
                                    "-D", WORK + "/keys", "-P", WORK + "/pid"],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         wait_for(port, server)
