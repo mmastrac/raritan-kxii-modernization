@@ -25,7 +25,7 @@ jobs:
           tar xJf zig.tar.xz -C "$RUNNER_TEMP" && rm zig.tar.xz
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
           sudo apt-get update -q
-          sudo apt-get install -qy qemu-user-static
+          sudo apt-get install -qy qemu-user
 
       - uses: actions/cache@v6
         with:
@@ -44,7 +44,7 @@ jobs:
           if readelf -l dist/tlsfront-ppc | grep -q INTERP; then echo "not static"; exit 1; fi
 
       - name: Test under emulation
-        run: python3 test/test_tlsfront.py qemu-ppc-static dist/tlsfront-ppc
+        run: python3 test/test_tlsfront.py qemu-ppc dist/tlsfront-ppc
 
       - uses: actions/upload-artifact@v7
         with:

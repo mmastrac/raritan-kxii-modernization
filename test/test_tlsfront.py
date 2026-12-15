@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run tlsfront against a fake KX II web server (TLS 1.0, RSA key exchange, AES-CBC).
 
-usage: test_tlsfront.py COMMAND...   e.g. test_tlsfront.py qemu-ppc-static dist/tlsfront-ppc
+usage: test_tlsfront.py COMMAND...   e.g. test_tlsfront.py qemu-ppc dist/tlsfront-ppc
 """
 import concurrent.futures
 import http.server
