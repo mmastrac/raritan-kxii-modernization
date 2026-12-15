@@ -86,9 +86,16 @@ def main():
 
         r = ssh("cat", input=BLOB)
         assert r.stdout == BLOB, len(r.stdout)
-        r = ssh("tty", flags=["-tt"])
-        assert b"/dev/pts/" in r.stdout, r
-        print("ok  binary-clean pipe, terminal")
+        print("ok  binary-clean pipe")
+
+        # Keep stdin open: end-of-input hangs up the terminal straight away
+        shell = subprocess.Popen(["ssh", *opts("good"), "-p", str(port), "-tt", "root@127.0.0.1"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        shell.stdin.write(b"tty; exit 5\n")
+        shell.stdin.flush()
+        out = shell.stdout.read()
+        assert shell.wait(60) == 5 and b"/dev/pts/" in out, (shell.returncode, out)
+        print("ok  interactive terminal")
 
         with open(WORK + "/blob", "wb") as f:
             f.write(BLOB)
