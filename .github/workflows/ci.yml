@@ -25,7 +25,7 @@ jobs:
           tar xJf zig.tar.xz -C "$RUNNER_TEMP" && rm zig.tar.xz
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
           sudo apt-get update -q
-          sudo apt-get install -qy qemu-user
+          sudo apt-get install -qy qemu-user qemu-user-binfmt
 
       - uses: actions/cache@v6
         with:
@@ -33,22 +33,30 @@ jobs:
           key: ppc-${{ hashFiles('versions.env', 'build.sh', 'tools/ppc405-*') }}
 
       - name: Build
-        run: ./build.sh ppc
-
-      - name: Check the binary fits the KX II
         run: |
-          readelf -h dist/tlsfront-ppc | tee elf.txt
-          grep -q 'ELF32' elf.txt
-          grep -q 'big endian' elf.txt
-          grep -q 'PowerPC$' elf.txt
-          if readelf -l dist/tlsfront-ppc | grep -q INTERP; then echo "not static"; exit 1; fi
+          ./build.sh ppc
+          ./build-dropbear.sh
 
-      - name: Test under emulation
+      - name: Check the binaries fit the KX II
+        run: |
+          for f in dist/*-ppc; do
+            echo "== $f"
+            readelf -h "$f" > elf.txt
+            grep 'ELF32' elf.txt
+            grep 'big endian' elf.txt
+            grep 'PowerPC$' elf.txt
+            if readelf -l "$f" | grep -q INTERP; then echo "not static"; exit 1; fi
+          done
+
+      - name: Test tlsfront under emulation
         run: python3 test/test_tlsfront.py qemu-ppc dist/tlsfront-ppc
+
+      - name: Test dropbear under emulation
+        run: sudo python3 test/test_dropbear.py qemu-ppc dist/dropbearmulti-ppc
 
       - uses: actions/upload-artifact@v7
         with:
-          name: tlsfront-ppc
+          name: kxii-ppc
           path: dist/
           if-no-files-found: error
 
@@ -61,7 +69,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: tlsfront-ppc
+          name: kxii-ppc
           path: dist
       - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag
         env:
