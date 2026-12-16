@@ -7,4 +7,9 @@ d=${0%/*}
 log=${DROPBEAR_LOG:-/tmp/dropbear-inetd.log}
 [ "$(wc -c 2>/dev/null < "$log" || echo 0)" -gt 65536 ] && mv -f "$log" "$log.old"
 exec 2>> "$log"
+
+# dropbear looks for scp here (see dropbear/localoptions.h); it is RAM, so empty after a boot
+b=/tmp/dropbear-modern/bin
+[ -e $b/scp ] || { mkdir -p $b; ln -s "$d/dropbearmulti" $b/scp; }
+
 exec $RUNNER "$d/dropbearmulti" dropbear -i -r "$d/ed25519_host_key" -D "$d/keys"
