@@ -111,7 +111,10 @@ def main():
         assert out == [b"%d\n" % i for i in range(12)], out
         print("ok  12 logins, 4 at a time")
 
-        shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools/inetd-ssh.sh"), WORK)
+        for name in "inetd-ssh.sh", "login.sh":
+            shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools", name), WORK)
+        with open(WORK + "/log", "w") as f:
+            f.write("x" * 70000)
         shutil.copy(CMD[-1], WORK + "/dropbearmulti")
         os.rename(WORK + "/host", WORK + "/ed25519_host_key")
         with socket.create_server(("127.0.0.1", 0)) as inetd:
@@ -127,7 +130,8 @@ def main():
             assert client.communicate(timeout=60)[0] == b"inetd\n" and client.returncode == 4, client.returncode
             child.wait(30)
         with open(WORK + "/log") as f:
-            assert "Pubkey auth succeeded" in f.read()
+            log = f.read()
+        assert "Pubkey auth succeeded" in log and "xxx" not in log and os.path.exists(WORK + "/log.old")
         print("ok  inetd launcher")
 
         assert server.poll() is None, "server died"
