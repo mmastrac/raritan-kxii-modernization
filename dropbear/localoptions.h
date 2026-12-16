@@ -13,5 +13,5 @@
 #define DROPBEAR_SVR_PASSWORD_AUTH 0
 
 #define DROPBEAR_REEXEC 0      /* needs newer kernel features */
-#define INETD_MODE 0
+#define INETD_MODE 1           /* -i: one process per connection, started by the stock inetd */
 #define DROPBEAR_SFTPSERVER 0

@@ -111,6 +111,20 @@ def main():
         assert out == [b"%d\n" % i for i in range(12)], out
         print("ok  12 logins, 4 at a time")
 
+        with socket.create_server(("127.0.0.1", 0)) as inetd:
+            p = inetd.getsockname()[1]
+            with open(WORK + "/known_hosts", "a") as f:
+                f.write(f"[127.0.0.1]:{p} {pub}\n")
+            client = subprocess.Popen(["ssh", *opts("good"), "-p", str(p), "root@127.0.0.1", "echo inetd; exit 4"],
+                                      stdout=subprocess.PIPE)
+            conn, _ = inetd.accept()
+            with conn:
+                child = subprocess.Popen([*CMD, "dropbear", "-i", "-r", WORK + "/host", "-D", WORK + "/keys"],
+                                         stdin=conn, stdout=conn, stderr=conn)
+            assert client.communicate(timeout=60)[0] == b"inetd\n" and client.returncode == 4, client.returncode
+            child.wait(30)
+        print("ok  inetd mode, with stderr on the socket like the KX II's inetd")
+
         assert server.poll() is None, "server died"
         assert sorted(os.listdir(PREFIX)) == ["bin"], os.listdir(PREFIX)
     finally:
