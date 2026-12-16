@@ -111,6 +111,9 @@ def main():
         assert out == [b"%d\n" % i for i in range(12)], out
         print("ok  12 logins, 4 at a time")
 
+        shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools/inetd-ssh.sh"), WORK)
+        shutil.copy(CMD[-1], WORK + "/dropbearmulti")
+        os.rename(WORK + "/host", WORK + "/ed25519_host_key")
         with socket.create_server(("127.0.0.1", 0)) as inetd:
             p = inetd.getsockname()[1]
             with open(WORK + "/known_hosts", "a") as f:
@@ -119,11 +122,13 @@ def main():
                                       stdout=subprocess.PIPE)
             conn, _ = inetd.accept()
             with conn:
-                child = subprocess.Popen([*CMD, "dropbear", "-i", "-r", WORK + "/host", "-D", WORK + "/keys"],
-                                         stdin=conn, stdout=conn, stderr=conn)
+                child = subprocess.Popen([WORK + "/inetd-ssh.sh"], stdin=conn, stdout=conn, stderr=conn,
+                                         env={**os.environ, "RUNNER": " ".join(CMD[:-1]), "DROPBEAR_LOG": WORK + "/log"})
             assert client.communicate(timeout=60)[0] == b"inetd\n" and client.returncode == 4, client.returncode
             child.wait(30)
-        print("ok  inetd mode, with stderr on the socket like the KX II's inetd")
+        with open(WORK + "/log") as f:
+            assert "Pubkey auth succeeded" in f.read()
+        print("ok  inetd launcher")
 
         assert server.poll() is None, "server died"
         assert sorted(os.listdir(PREFIX)) == ["bin"], os.listdir(PREFIX)

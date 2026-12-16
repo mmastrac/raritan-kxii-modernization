@@ -54,6 +54,8 @@ jobs:
       - name: Test dropbear under emulation
         run: sudo python3 test/test_dropbear.py qemu-ppc dist/dropbearmulti-ppc
 
+      - run: cp tools/inetd-ssh.sh dist/
+
       - uses: actions/upload-artifact@v7
         with:
           name: kxii-ppc
