@@ -6,7 +6,7 @@ Modern TLS and SSH for the Raritan Dominion KX II, a KVM-over-IP switch whose ow
 
 `dropbearmulti` is a current [dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html) SSH server with scp, for a root shell beside the stock SSH server.
 
-Both run from `/tmp`, which is RAM, so a reboot removes them. Neither changes the stock firmware.
+Both run from `/tmp`, which is RAM, so a reboot removes them. Neither changes the stock firmware. Dropbear can also be [installed to flash](#keep-dropbear-across-reboots).
 
 Tested on a KX2-432 with firmware 2.7.0.5. This is an unofficial project, not affiliated with Raritan or Legrand.
 
@@ -84,6 +84,28 @@ scp -O -P 2222 file root@KXII_LAN_IP:/tmp/
 - **Start it as `dropbearmulti`.** The stock firmware runs `killall -9 dropbear` when it restarts its own SSH server.
 - **You log in as root.** Files you change outside `/tmp`, `/var` and `/dev` are on flash and survive a reboot.
 - To stop it: `kill $(cat /tmp/dropbear-modern/pid); rm -r /tmp/dropbear-modern`
+
+## Keep dropbear across reboots
+
+This writes to flash. Keep another way in until you have seen it survive a reboot.
+
+`tools/inetd-ssh.sh` lets the KX II's own inetd start dropbear for each connection. Put these in one directory on flash, such as `/flashdisk/oem/ssh`, owned by root and not writable by others:
+
+- `dropbearmulti`, `inetd-ssh.sh` and `login.sh`, mode 755
+- `ed25519_host_key`, mode 600
+- `keys/authorized_keys`, mode 600, in a mode 700 directory
+
+Then point an `/etc/inetd.conf` service at it, here port 24, and send inetd a HUP:
+
+```
+telnet-debug stream tcp nowait root /flashdisk/oem/ssh/inetd-ssh.sh /flashdisk/oem/ssh/inetd-ssh.sh
+```
+
+The stock firmware does not start inetd at boot, so something of yours has to.
+
+A login without a command opens the stock menu, with a root shell added as an entry. `ssh HOST COMMAND`, scp and piped scripts skip the menu. The menu's `reset` entry reboots the KX II.
+
+The log is `/tmp/dropbear-inetd.log`.
 
 ## Things to know about tlsfront
 
